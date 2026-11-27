@@ -1,0 +1,55 @@
+name: decompile
+on:
+  workflow_dispatch:
+    inputs:
+      file_id:
+        description: 'Drive file id of the input bundle (short-lived share)'
+        required: true
+jobs:
+  ghidra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: fetch input
+        run: |
+          set -e
+          curl -sL "https://drive.usercontent.google.com/download?id=${{ inputs.file_id }}&export=download&confirm=t" -o in.tar.xz
+          ls -l in.tar.xz | awk '{print "input bytes", $5}'
+          xz -d in.tar.xz && tar xf in.tar
+          ls -l libil2cpp.so global-metadata.dat | awk '{print $5, $9}'
+      - name: tools
+        run: |
+          set -e
+          mkdir -p t && cd t
+          curl -sL -o redux.zip https://github.com/LukeFZ/Il2CppInspectorRedux/releases/download/2026.2/Il2CppInspectorRedux.CLI-linux-x64.zip
+          unzip -q redux.zip -d redux
+          URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest | grep browser_download_url | grep -E 'ghidra_.*_PUBLIC_.*\.zip' | head -1 | cut -d'"' -f4)
+          curl -sL -o ghidra.zip "$URL" && unzip -q ghidra.zip -d ghidra
+          curl -sL https://dot.net/v1/dotnet-install.sh -o di.sh
+          bash di.sh --runtime aspnetcore --channel 10.0 --install-dir $PWD/dotnet > /dev/null
+      - name: il2cpp metadata for ghidra
+        run: |
+          export DOTNET_ROOT=$PWD/t/dotnet
+          chmod +x t/redux/Il2CppInspector.Redux.CLI
+          t/redux/Il2CppInspector.Redux.CLI process libil2cpp.so global-metadata.dat -o meta -s --layout SingleFile -m --disassembler Ghidra > meta.log 2>&1 || (tail -5 meta.log; exit 1)
+          ls meta
+      - name: ghidra analyze and decompile
+        run: |
+          G=$(ls -d t/ghidra/ghidra_*)
+          export MAXMEM=12G
+          $G/support/analyzeHeadless $PWD/proj p -import libil2cpp.so -scriptPath $PWD/meta:$PWD/scripts -postScript ghidra.py -postScript DecompileGame.java $PWD/scripts/game_classes.txt $PWD/out -deleteProject > ghidra.log 2>&1 || true
+          grep -E "decompiled [0-9]+ functions|ERROR|Exception" ghidra.log | cut -c1-200 | head -20
+          ls out | wc -l
+      - name: encrypt output
+        run: |
+          mkdir -p enc
+          head -c 32 /dev/urandom > k.bin
+          openssl pkeyutl -encrypt -pubin -inkey scripts/pub.pem -pkeyopt rsa_padding_mode:oaep -in k.bin -out enc/key.rsa
+          tar cf - out meta/il2cpp.cs | xz -6 | openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:k.bin -out enc/result.tar.xz.enc
+          rm -f k.bin
+          ls -l enc | awk '{print $5, $9}'
+      - uses: actions/upload-artifact@v4
+        with: { name: result-encrypted, path: enc, retention-days: 2 }
