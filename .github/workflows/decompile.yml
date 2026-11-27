@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
+        with: { distribution: temurin, java-version: '25' }
       - name: fetch input
         run: |
           set -e
@@ -26,6 +26,9 @@ jobs:
           mkdir -p t && cd t
           URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest | grep browser_download_url | grep -E 'ghidra_.*_PUBLIC_.*\.zip' | head -1 | cut -d'"' -f4)
           curl -sL -o ghidra.zip "$URL" && unzip -q ghidra.zip -d ghidra
+          python3 -m venv venv
+          venv/bin/pip install -q --no-index -f ghidra/*/Ghidra/Features/PyGhidra/pypkg/dist pyghidra
+          venv/bin/python -c "import pyghidra; print('pyghidra install ok')"
       - name: stage ghidra inputs
         run: |
           mkdir -p meta && mv il2cpp.json il2cpp.h il2cpp.py meta/
@@ -33,9 +36,10 @@ jobs:
       - name: ghidra analyze and decompile
         run: |
           G=$(ls -d t/ghidra/ghidra_*)
-          export MAXMEM=12G
-          timeout 300m $G/support/analyzeHeadless $PWD/proj p -import libil2cpp.so -scriptPath $PWD/meta:$PWD/scripts -postScript il2cpp.py -postScript DecompileGame.java $PWD/scripts/game_classes.txt $PWD/out -deleteProject > ghidra.log 2>&1 || true
-          grep -E "decompiled [0-9]+ functions|ERROR|Exception" ghidra.log | cut -c1-200 | head -20
+          export PYGHIDRA_JAVA_OPTIONS=-Xmx12G
+          sed -i '8a import sys' meta/il2cpp.py
+          timeout 300m t/venv/bin/python -m pyghidra.ghidra_launch --install-dir "$G" ghidra.app.util.headless.AnalyzeHeadless $PWD/proj p -import libil2cpp.so -scriptPath $PWD/scripts -postScript ParseHeader.java $PWD/meta/il2cpp.h -postScript $PWD/meta/il2cpp.py -postScript DecompileGame.java $PWD/scripts/game_classes.txt $PWD/out -deleteProject > ghidra.log 2>&1 || true
+          grep -E "parsed header|decompiled [0-9]+ functions|ERROR|Exception" ghidra.log | cut -c1-200 | head -20
           ls out | wc -l
           test -d out && [ "$(ls out | wc -l)" -gt 0 ]
       - name: encrypt output
