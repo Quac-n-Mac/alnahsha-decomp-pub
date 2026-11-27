@@ -35,7 +35,8 @@ jobs:
           export DOTNET_ROOT=$PWD/t/dotnet
           BIN=$(find t/redux -type f -name 'Il2CppInspector.Redux.CLI' | head -1)
           chmod +x "$BIN"
-          "$BIN" process libil2cpp.so global-metadata.dat -o meta -s --layout SingleFile -m --disassembler Ghidra > meta.log 2>&1 || (tail -5 meta.log; exit 1)
+          set -o pipefail
+          timeout 900 "$BIN" process libil2cpp.so global-metadata.dat -o meta -s --layout SingleFile -m --disassembler Ghidra 2>&1 | tail -40
           ls meta
       - name: ghidra analyze and decompile
         run: |
