@@ -13,20 +13,23 @@ public class DecompileGame extends GhidraScript {
     File out = new File(a[1]); out.mkdirs();
     DecompInterface di = new DecompInterface(); di.openProgram(currentProgram);
     Map<String,PrintWriter> w = new HashMap<>();
-    int n = 0;
+    int n = 0, failed = 0;
     for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
-      String name = f.getName(true);
-      String c = name.contains("::") ? name.substring(0, name.indexOf("::")) : "";
-      String simple = c.contains("$") ? c.substring(0,c.indexOf("$")) : c;
-      if (!cls.contains(simple)) continue;
-      DecompileResults r = di.decompileFunction(f, 60, monitor);
-      if (!r.decompileCompleted()) continue;
-      PrintWriter pw = w.computeIfAbsent(simple, k -> { try { return new PrintWriter(new File(out, k + ".c")); } catch (Exception e) { throw new RuntimeException(e);} });
-      pw.println("// " + name + " @ " + f.getEntryPoint());
-      pw.println(r.getDecompiledFunction().getC());
-      n++;
+      try {
+        String name = f.getName(true);
+        String c = name.contains("::") ? name.substring(0, name.indexOf("::")) : "";
+        String simple = c.contains("$") ? c.substring(0,c.indexOf("$")) : c;
+        if (!cls.contains(simple)) continue;
+        DecompileResults r = di.decompileFunction(f, 60, monitor);
+        if (!r.decompileCompleted()) { failed++; continue; }
+        PrintWriter pw = w.computeIfAbsent(simple, k -> { try { return new PrintWriter(new File(out, k + ".c")); } catch (Exception e) { throw new RuntimeException(e);} });
+        pw.println("// " + name + " @ " + f.getEntryPoint());
+        pw.println(r.getDecompiledFunction().getC());
+        pw.flush();
+        n++;
+      } catch (Exception e) { failed++; }
     }
     for (PrintWriter p : w.values()) p.close();
-    println("decompiled " + n + " functions in " + w.size() + " classes");
+    println("decompiled " + n + " functions in " + w.size() + " classes (" + failed + " failed)");
   }
 }

@@ -37,14 +37,14 @@ jobs:
         run: |
           G=$(ls -d t/ghidra/ghidra_*)
           export PYGHIDRA_JAVA_OPTIONS=-Xmx12G
-          sed -i '8a import sys' meta/il2cpp.py
-          sed -i 's/^from ghidra.app.cmd.function import ApplyFunctionSignatureCmd$/from ghidra.app.cmd.function import ApplyFunctionSignatureCmd, FunctionRenameOption/' meta/il2cpp.py
-          sed -i 's/SourceType.USER_DEFINED, False, True/SourceType.USER_DEFINED, False, FunctionRenameOption.NO_CHANGE/' meta/il2cpp.py
+          python3 scripts/patch_il2cpp.py
           mkdir -p proj
           timeout 300m t/venv/bin/python -m pyghidra.ghidra_launch --install-dir "$G" ghidra.app.util.headless.AnalyzeHeadless $PWD/proj p -import libil2cpp.so -scriptPath $PWD/scripts -postScript ParseHeader.java $PWD/meta/il2cpp.h -postScript $PWD/meta/il2cpp.py -postScript DecompileGame.java $PWD/scripts/game_classes.txt $PWD/out -deleteProject > ghidra.log 2>&1 || true
-          grep -E "parsed header|decompiled [0-9]+ functions" ghidra.log | cut -c1-200 | head -5
-          grep -A20 "il2cpp.py> Traceback" ghidra.log | cut -c1-200 | head -25
-          grep -E "^ERROR (Abort|REPORT)" ghidra.log | cut -c1-200 | head -10
+          grep -E "parsed header|decompiled [0-9]+ functions" ghidra.log | cut -c1-200 | head -5 || true
+          grep -A45 "il2cpp.py> Traceback" ghidra.log | cut -c1-200 | head -50 || true
+          grep -c "Failed to" ghidra.log || true
+          grep "Failed to" ghidra.log | cut -c1-160 | head -10 || true
+          grep -E "^ERROR (Abort|REPORT)" ghidra.log | cut -c1-200 | head -10 || true
           echo "---- ghidra.log tail ----"
           tail -30 ghidra.log | cut -c1-200
           ls out | wc -l
