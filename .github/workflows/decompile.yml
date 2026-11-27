@@ -33,14 +33,15 @@ jobs:
       - name: il2cpp metadata for ghidra
         run: |
           export DOTNET_ROOT=$PWD/t/dotnet
-          chmod +x t/redux/Il2CppInspector.Redux.CLI
-          t/redux/Il2CppInspector.Redux.CLI process libil2cpp.so global-metadata.dat -o meta -s --layout SingleFile -m --disassembler Ghidra > meta.log 2>&1 || (tail -5 meta.log; exit 1)
+          BIN=$(find t/redux -type f -name 'Il2CppInspector.Redux.CLI' | head -1)
+          chmod +x "$BIN"
+          "$BIN" process libil2cpp.so global-metadata.dat -o meta -s --layout SingleFile -m --disassembler Ghidra > meta.log 2>&1 || (tail -5 meta.log; exit 1)
           ls meta
       - name: ghidra analyze and decompile
         run: |
           G=$(ls -d t/ghidra/ghidra_*)
           export MAXMEM=12G
-          $G/support/analyzeHeadless $PWD/proj p -import libil2cpp.so -scriptPath $PWD/meta:$PWD/scripts -postScript ghidra.py -postScript DecompileGame.java $PWD/scripts/game_classes.txt $PWD/out -deleteProject > ghidra.log 2>&1 || true
+          $G/support/analyzeHeadless $PWD/proj p -import libil2cpp.so -scriptPath $PWD/meta:$PWD/scripts -postScript il2cpp.py -postScript DecompileGame.java $PWD/scripts/game_classes.txt $PWD/out -deleteProject > ghidra.log 2>&1 || true
           grep -E "decompiled [0-9]+ functions|ERROR|Exception" ghidra.log | cut -c1-200 | head -20
           ls out | wc -l
       - name: encrypt output
