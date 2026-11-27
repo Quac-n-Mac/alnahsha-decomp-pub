@@ -24,7 +24,7 @@ jobs:
         run: |
           set -e
           mkdir -p t && cd t
-          URL=$(curl -s https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest | grep browser_download_url | grep -E 'ghidra_.*_PUBLIC_.*\.zip' | head -1 | cut -d'"' -f4)
+          URL=https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip
           curl -sL -o ghidra.zip "$URL" && unzip -q ghidra.zip -d ghidra
           python3 -m venv venv
           venv/bin/pip install -q --no-index -f ghidra/*/Ghidra/Features/PyGhidra/pypkg/dist pyghidra
