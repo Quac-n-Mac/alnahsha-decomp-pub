@@ -38,6 +38,8 @@ jobs:
           G=$(ls -d t/ghidra/ghidra_*)
           export PYGHIDRA_JAVA_OPTIONS=-Xmx12G
           sed -i '8a import sys' meta/il2cpp.py
+          sed -i 's/^from ghidra.app.cmd.function import ApplyFunctionSignatureCmd$/from ghidra.app.cmd.function import ApplyFunctionSignatureCmd, FunctionRenameOption/' meta/il2cpp.py
+          sed -i 's/SourceType.USER_DEFINED, False, True/SourceType.USER_DEFINED, False, FunctionRenameOption.NO_CHANGE/' meta/il2cpp.py
           mkdir -p proj
           timeout 300m t/venv/bin/python -m pyghidra.ghidra_launch --install-dir "$G" ghidra.app.util.headless.AnalyzeHeadless $PWD/proj p -import libil2cpp.so -scriptPath $PWD/scripts -postScript ParseHeader.java $PWD/meta/il2cpp.h -postScript $PWD/meta/il2cpp.py -postScript DecompileGame.java $PWD/scripts/game_classes.txt $PWD/out -deleteProject > ghidra.log 2>&1 || true
           grep -E "parsed header|decompiled [0-9]+ functions" ghidra.log | cut -c1-200 | head -5
