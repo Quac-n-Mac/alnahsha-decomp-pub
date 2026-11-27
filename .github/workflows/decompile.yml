@@ -40,7 +40,11 @@ jobs:
           sed -i '8a import sys' meta/il2cpp.py
           mkdir -p proj
           timeout 300m t/venv/bin/python -m pyghidra.ghidra_launch --install-dir "$G" ghidra.app.util.headless.AnalyzeHeadless $PWD/proj p -import libil2cpp.so -scriptPath $PWD/scripts -postScript ParseHeader.java $PWD/meta/il2cpp.h -postScript $PWD/meta/il2cpp.py -postScript DecompileGame.java $PWD/scripts/game_classes.txt $PWD/out -deleteProject > ghidra.log 2>&1 || true
-          grep -E "parsed header|decompiled [0-9]+ functions|ERROR|Exception" ghidra.log | cut -c1-200 | head -20
+          grep -E "parsed header|decompiled [0-9]+ functions" ghidra.log | cut -c1-200 | head -5
+          grep -A20 "il2cpp.py> Traceback" ghidra.log | cut -c1-200 | head -25
+          grep -E "^ERROR (Abort|REPORT)" ghidra.log | cut -c1-200 | head -10
+          echo "---- ghidra.log tail ----"
+          tail -30 ghidra.log | cut -c1-200
           ls out | wc -l
           test -d out && [ "$(ls out | wc -l)" -gt 0 ]
       - name: encrypt output
