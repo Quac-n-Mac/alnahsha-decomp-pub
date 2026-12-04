@@ -1,0 +1,35 @@
+name: boy-clips-export
+on:
+  workflow_dispatch:
+    inputs:
+      file_id:
+        description: 'Drive file id of the input APK bundle'
+        required: true
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch input
+        run: |
+          set -e
+          curl -sL "https://drive.usercontent.google.com/download?id=${{ inputs.file_id }}&export=download&confirm=t" -o in.apk
+          ls -l in.apk | awk '{print "input bytes", $5}'
+          unzip -q -o in.apk base.apk
+          unzip -q -o base.apk 'assets/bin/Data/*' -d b
+      - name: export
+        run: |
+          pip install -q UnityPy pillow numpy
+          python3 scripts/boy_clips_export.py b/assets/bin/Data out 2>&1 | cut -c1-400
+          ls -l out | awk '{print $5, $9}'
+      - name: encrypt output
+        env:
+          BOY_KEY: ${{ secrets.BOY_KEY }}
+        run: |
+          mkdir -p enc
+          test -n "$BOY_KEY"
+          tar cf - out | xz -6 | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BOY_KEY -out enc/result.tar.xz.enc
+          ls -l enc | awk '{print $5, $9}'
+      - uses: actions/upload-artifact@v4
+        with: { name: boy-encrypted, path: enc, retention-days: 1 }
